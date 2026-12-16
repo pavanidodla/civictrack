@@ -58,7 +58,7 @@ function Recenter({ value }) {
   return null;
 }
 
-// Click-to-pick map used in the report form
+// Click-to-pick map used in the report form (the pin can also be dragged)
 export function LocationPicker({ value, onChange, height = 300 }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-300" style={{ height }}>
@@ -66,7 +66,14 @@ export function LocationPicker({ value, onChange, height = 300 }) {
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <ClickHandler onPick={onChange} />
         <Recenter value={value} />
-        {value && <Marker position={[value.lat, value.lng]} icon={ICONS.Submitted} />}
+        {value && (
+          <Marker
+            position={[value.lat, value.lng]}
+            icon={ICONS.Submitted}
+            draggable
+            eventHandlers={{ dragend: (e) => { const p = e.target.getLatLng(); onChange({ lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }); } }}
+          />
+        )}
       </MapContainer>
     </div>
   );

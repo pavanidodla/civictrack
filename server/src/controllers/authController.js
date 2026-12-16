@@ -23,11 +23,17 @@ export const register = asyncHandler(async (req, res) => {
 
 // POST /api/auth/login
 export const login = asyncHandler(async (req, res) => {
-  const { email = '', password = '' } = req.body;
+  const { email = '', password = '', role } = req.body;
   if (!email || !password) throw new ApiError(400, 'Email and password are required');
 
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
   if (!user || !(await user.matchPassword(password))) throw new ApiError(401, 'Invalid email or password');
+
+  // Each login button sends the role it is for; reject accounts of a different type
+  if (role && user.role !== role) {
+    throw new ApiError(403, `This account is not registered as ${role === 'admin' ? 'an admin' : `a ${role}`}. Please choose the correct login type.`);
+  }
+
   await user.populate('department', 'departmentName');
   sendAuth(res, user);
 });

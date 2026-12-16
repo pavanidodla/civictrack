@@ -6,6 +6,7 @@ import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { CATEGORIES, STATUSES, PRIORITIES, ASSIGNABLE_STATUSES, ROLE_TRANSITIONS } from '../utils/constants.js';
 import { cloudinaryEnabled, uploadBuffer, deleteImage } from '../config/cloudinary.js';
+import { notifySubmitted, notifyStatusChange } from '../utils/notify.js';
 
 const POPULATE = [
   { path: 'reportedBy', select: 'name email' },
@@ -85,7 +86,9 @@ export const createIssue = asyncHandler(async (req, res) => {
 
   const issue = await Issue.create({ title, description, category, location, area, latitude, longitude, image, reportedBy: req.user._id });
   await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, newStatus: 'Submitted', comment: 'Complaint submitted' });
-  res.status(201).json({ success: true, data: await issue.populate(POPULATE) });
+  const created = await issue.populate(POPULATE);
+  notifySubmitted(created); // email the citizen (does not delay the response)
+  res.status(201).json({ success: true, data: created });
 });
 
 const listIssues = (base) =>
@@ -261,7 +264,9 @@ export const updateStatus = asyncHandler(async (req, res) => {
   await issue.save();
 
   await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, previousStatus, newStatus: status, comment, images });
-  res.json({ success: true, data: await issue.populate(POPULATE) });
+  const updated = await issue.populate(POPULATE);
+  notifyStatusChange(updated, { status, comment, images }); // email the citizen
+  res.json({ success: true, data: updated });
 });
 
 // PATCH /api/issues/:id/assign  (admin)
@@ -290,5 +295,7 @@ export const assignIssue = asyncHandler(async (req, res) => {
 
   const note = `Assigned to ${department.departmentName}${officer ? ` (${officer.name})` : ''}${comment.trim() ? `. ${comment.trim()}` : ''}`;
   await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, previousStatus, newStatus: 'Assigned', comment: note });
-  res.json({ success: true, data: await issue.populate(POPULATE) });
+  const updated = await issue.populate(POPULATE);
+  notifyStatusChange(updated, { status: 'Assigned', comment: comment.trim() }); // email the citizen
+  res.json({ success: true, data: updated });
 });

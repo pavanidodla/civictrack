@@ -1,6 +1,7 @@
 import 'dotenv/config'; // must be the first import so env vars exist for the other modules
 import app from './app.js';
 import connectDB from './config/db.js';
+import ensureDefaultAccounts from './seed/bootstrap.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -10,7 +11,16 @@ if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
 }
 
 connectDB()
-  .then(() => app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`)))
+  .then(async () => {
+    if (process.env.NODE_ENV !== 'production') {
+      try {
+        await ensureDefaultAccounts();
+      } catch (err) {
+        console.error('Could not create the default accounts:', err.message);
+      }
+    }
+    app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));
+  })
   .catch((err) => {
     console.error('Database connection failed:', err.message);
     process.exit(1);
