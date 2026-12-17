@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import User from '../models/User.js';
 import Department from '../models/Department.js';
+import Category from '../models/Category.js';
 import Issue from '../models/Issue.js';
 import IssueUpdate from '../models/IssueUpdate.js';
 import { CATEGORIES, PRIORITIES } from '../utils/constants.js';
@@ -33,6 +34,7 @@ const TITLES = {
   'Public infrastructure': ['Damaged footpath tiles', 'Broken bench in public park'],
   'Other civic issues': ['Stray dog menace near school', 'Illegal posters on public wall'],
 };
+
 // Create the user, or make sure an existing one has the right role, department and password.
 // NOTE: running the seed therefore resets the passwords of these demo accounts.
 const upsertUser = async ({ name, email, password, role, department = null }) => {
@@ -69,6 +71,19 @@ const run = async () => {
     await dept.save();
     officerByDept[dept._id] = officer;
     logins.push({ role: 'officer', email: officer.email, password: OFFICER_PASSWORD });
+  }
+
+  // Seed Category mappings (categoryName → departmentId)
+  for (const d of DEPARTMENTS) {
+    const dept = await Department.findOne({ departmentName: d.departmentName });
+    if (!dept) continue;
+    for (const categoryName of d.categories) {
+      const existingCategory = await Category.findOne({ categoryName });
+      if (!existingCategory) {
+        await Category.create({ categoryName, departmentId: dept._id });
+        logins.push({ role: 'admin', email: '', password: '', categoryName });
+      }
+    }
   }
 
   if (process.argv.includes('--demo')) {

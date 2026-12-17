@@ -1,9 +1,18 @@
-// Runs every time the server starts (development only): makes sure the demo accounts exist
-// with the documented passwords, so you can always log in. Never runs when NODE_ENV=production.
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Department from '../models/Department.js';
+import Category from '../models/Category.js';
 
+// Categories mapped to a department (mirrors the seed data below)
+const CATEGORY_DEPARTMENTS = [
+  ['Roads and potholes', 'Roads & Transport'],
+  ['Water supply and leakage', 'Water Supply Board'],
+  ['Waste management', 'Sanitation & Waste'],
+  ['Streetlights', 'Electrical & Lighting'],
+  ['Drainage and sanitation', 'Drainage Department'],
+  ['Public infrastructure', 'Public Works'],
+  ['Other civic issues', 'Public Works'],
+];
 const DEPARTMENTS = [
   { departmentName: 'Roads & Transport', description: 'Roads, potholes and traffic infrastructure' },
   { departmentName: 'Water Supply Board', description: 'Water supply and pipeline leakage' },
@@ -26,8 +35,12 @@ const upsertUser = async ({ name, email, password, role, department = null }) =>
   return user;
 };
 
+const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const jitter = () => (Math.random() - 0.5) * 0.012;
+
 export default async function ensureDefaultAccounts() {
   const { ADMIN_NAME = 'System Admin', ADMIN_EMAIL = 'admin@civictrack.com', ADMIN_PASSWORD = 'Admin@123' } = process.env;
+
   const logins = [];
 
   const admin = await upsertUser({ name: ADMIN_NAME, email: ADMIN_EMAIL, password: ADMIN_PASSWORD, role: 'admin' });
@@ -45,7 +58,22 @@ export default async function ensureDefaultAccounts() {
   const citizen = await upsertUser({ ...CITIZEN, role: 'citizen' });
   logins.push({ role: 'citizen', email: citizen.email, password: CITIZEN.password });
 
+  // Seed Category mappings (categoryName → departmentId)
+  for (const [categoryName, deptName] of CATEGORY_DEPARTMENTS) {
+    const dept = await Department.findOne({ departmentName: deptName });
+    if (!dept) {
+      console.warn(`Department "${deptName}" not found, skipping category "${categoryName}"`);
+      continue;
+    }
+    const existingCategory = await Category.findOne({ categoryName });
+    if (!existingCategory) {
+      await Category.create({ categoryName, departmentId: dept._id });
+      logins.push({ role: 'admin', email: '', password: '', categoryName });
+    }
+  }
+
   console.log(`\nDatabase: ${mongoose.connection.name}`);
   console.log('Default accounts ready. Log in with the button that matches the role:');
   console.table(logins);
+  await mongoose.disconnect();
 }
