@@ -34,3 +34,10 @@ export const userApi = {
   update: (id, body) => api.put(`/users/${id}`, body),
   remove: (id) => api.delete(`/users/${id}`),
 };
+
+export const categoryApi = {
+  list: () => api.get('/categories'),
+  create: (body) => api.post('/categories', body),
+  update: (id, body) => api.put(`/categories/${id}`, body),
+  remove: (id) => api.delete(`/categories/${id}`),
+};

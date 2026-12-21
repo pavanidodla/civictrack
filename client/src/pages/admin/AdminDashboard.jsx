@@ -5,7 +5,7 @@ import StatCard from '../../components/dashboard/StatCard.jsx';
 import IssueTable from '../../components/issues/IssueTable.jsx';
 import { Loader, ErrorState, EmptyState } from '../../components/common/States.jsx';
 import useFetch from '../../hooks/useFetch.js';
-import { issueApi } from '../../api/services.js';
+import { issueApi, categoryApi } from '../../api/services.js';
 import { STATUS_STYLES } from '../../utils/constants.js';
 import { summarize } from '../../utils/format.js';
 
@@ -20,8 +20,9 @@ const NoData = () => <p className="py-10 text-center text-sm text-slate-500">No 
 export default function AdminDashboard() {
   const stats = useFetch(() => issueApi.stats(), []);
   const recent = useFetch(() => issueApi.list({ limit: 6 }), []);
+  const autoAssigned = useFetch(() => issueApi.list({ status: 'Assigned', limit: 10 }), []);
 
-  if (stats.loading || recent.loading) return <Loader />;
+  if (stats.loading || recent.loading || autoAssigned.loading) return <Loader />;
   if (stats.error) return <ErrorState message={stats.error} onRetry={stats.reload} />;
   const d = stats.data.data;
   const s = summarize(d.byStatus);
@@ -117,6 +118,14 @@ export default function AdminDashboard() {
         {recent.error ? <ErrorState message={recent.error} onRetry={recent.reload} /> : recent.data.data.length === 0
           ? <EmptyState title="No complaints yet" message="Complaints reported by citizens will show up here." />
           : <IssueTable issues={recent.data.data} />}
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-3 font-semibold text-slate-900">Auto-assigned complaints</h2>
+        <p className="mb-3 text-sm text-slate-500">Complaints automatically assigned to a department by category. Review and reassign if needed.</p>
+        {autoAssigned.error ? <ErrorState message={autoAssigned.error} onRetry={autoAssigned.reload} /> : autoAssigned.data.data.length === 0
+          ? <EmptyState title="No auto-assigned complaints" message="Auto-assigned complaints will appear here." />
+          : <IssueTable issues={autoAssigned.data.data} />}
       </section>
     </>
   );

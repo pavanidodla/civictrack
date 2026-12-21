@@ -1,12 +1,14 @@
 import Issue from '../models/Issue.js';
 import IssueUpdate from '../models/IssueUpdate.js';
 import Department from '../models/Department.js';
+import Category from '../models/Category.js';
 import User from '../models/User.js';
 import ApiError from '../utils/ApiError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { CATEGORIES, STATUSES, PRIORITIES, ASSIGNABLE_STATUSES, ROLE_TRANSITIONS } from '../utils/constants.js';
 import { cloudinaryEnabled, uploadBuffer, deleteImage } from '../config/cloudinary.js';
 import { notifySubmitted, notifyStatusChange } from '../utils/notify.js';
+import { notifyAdmin } from '../utils/notifyAdmin.js';
 
 const POPULATE = [
   { path: 'reportedBy', select: 'name email' },
@@ -16,7 +18,6 @@ const POPULATE = [
 
 const idOf = (v) => (v?._id ?? v)?.toString();
 
-// Which issues a user is allowed to see (used by list, stats and map)
 const scopeFilter = (user) => {
   if (user.role === 'admin') return {};
   if (user.role === 'officer') return { $or: [{ assignedDepartment: user.department }, { assignedOfficer: user._id }] };
@@ -71,6 +72,11 @@ const validateIssue = (b, partial = false) => {
   if (errors.length) throw new ApiError(400, 'Validation failed', errors);
 };
 
+const getAutoDepartment = async (category) => {
+  const mapping = await Category.findOne({ categoryName: category });
+  return mapping?.departmentId ?? null;
+};
+
 const loadIssue = async (id, user) => {
   const issue = await Issue.findById(id);
   if (!issue) throw new ApiError(404, 'Complaint not found');
@@ -81,13 +87,33 @@ const loadIssue = async (id, user) => {
 // POST /api/issues  (citizen)
 export const createIssue = asyncHandler(async (req, res) => {
   validateIssue(req.body);
-  const { title, description, category, location, area = '', latitude, longitude } = req.body;
-  const [image = null] = await uploadFiles(req.file ? [req.file] : []);
+  const { title, description, category, location, area = '', latitude, longitude, priority = 'Medium' } = req.body;
+  const autoDept = await getAutoDepartment(category);
+  const autoStatus = autoDept ? 'Assigned' : 'Submitted';
 
-  const issue = await Issue.create({ title, description, category, location, area, latitude, longitude, image, reportedBy: req.user._id });
-  await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, newStatus: 'Submitted', comment: 'Complaint submitted' });
+  const imageFiles = req.file ? [req.file] : [];
+  const [image = null] = await uploadFiles(imageFiles);
+
+  const issue = await Issue.create({
+    title,
+    description,
+    category,
+    location,
+    area,
+    latitude,
+    longitude,
+    priority,
+    image,
+    reportedBy: req.user._id,
+    assignedDepartment: autoDept,
+    status: autoStatus,
+  });
+  await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, newStatus: autoStatus, comment: autoDept ? `Auto-assigned based on category "${category}"` : 'Complaint submitted' });
   const created = await issue.populate(POPULATE);
   notifySubmitted(created); // email the citizen (does not delay the response)
+  if (autoDept) {
+    notifyAdmin(created, autoStatus, { comment: 'Auto-assigned based on category' });
+  }
   res.status(201).json({ success: true, data: created });
 });
 
