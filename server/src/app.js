@@ -9,8 +9,7 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
-const origins = (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((s) => s.trim());
-app.use(cors());
+app.use(cors()); // allow all origins (required for Vercel/SMZ frontend)
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ success: true, message: 'CivicTrack API is running' }));
