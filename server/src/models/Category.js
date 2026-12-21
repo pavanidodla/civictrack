@@ -18,7 +18,4 @@ const categorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Index for fast lookup by category name
-categorySchema.index({ categoryName: 1 }, { unique: true });
-
 export default mongoose.model('Category', categorySchema);
