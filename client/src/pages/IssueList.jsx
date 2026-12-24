@@ -1,3 +1,4 @@
+import { Queue } from '../components/issues/Extras.jsx';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHeader from '../components/common/PageHeader.jsx';
@@ -29,6 +30,7 @@ export default function IssueList() {
   return (
     <>
       <PageHeader title={TITLES[user.role]} actions={user.role === 'citizen' && <Link to="/report" className="btn-primary">Report an issue</Link>} />
+      {user.role !== 'citizen' && <Queue />}
       <Filters filters={filters} onChange={update} />
       {loading ? <Loader /> : error ? <ErrorState message={error} onRetry={reload} /> : issues.length === 0 ? (
         <EmptyState

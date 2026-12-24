@@ -3,6 +3,8 @@ import app from './app.js';
 import connectDB from './config/db.js';
 import ensureDefaultAccounts from './seed/bootstrap.js';
 
+import { escalateOverdue } from './utils/sla.js';
+
 const PORT = process.env.PORT || 5000;
 
 if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
@@ -19,6 +21,9 @@ connectDB()
         console.error('Could not create the default accounts:', err.message);
       }
     }
+    const check = () => escalateOverdue().catch((e) => console.error('Escalation check failed:', e.message));
+    check();
+    setInterval(check, 60 * 60 * 1000);
     app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));
   })
   .catch((err) => {

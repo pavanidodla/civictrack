@@ -10,6 +10,8 @@ import { cloudinaryEnabled, uploadBuffer, deleteImage } from '../config/cloudina
 import { notifySubmitted, notifyStatusChange } from '../utils/notify.js';
 import { notifyAdmin } from '../utils/notifyAdmin.js';
 
+import { dueDate, OPEN } from '../utils/sla.js';
+
 const POPULATE = [
   { path: 'reportedBy', select: 'name email' },
   { path: 'assignedDepartment', select: 'departmentName' },
@@ -107,10 +109,12 @@ export const createIssue = asyncHandler(async (req, res) => {
     reportedBy: req.user._id,
     assignedDepartment: autoDept,
     status: autoStatus,
+    dueAt: dueDate(category),
   });
   await IssueUpdate.create({ issueId: issue._id, updatedBy: req.user._id, newStatus: autoStatus, comment: autoDept ? `Auto-assigned based on category "${category}"` : 'Complaint submitted' });
   const created = await issue.populate(POPULATE);
   notifySubmitted(created); // email the citizen (does not delay the response)
+  if (autoDept) notifyStatusChange(created, { status: 'Assigned' });
   if (autoDept) {
     notifyAdmin(created, autoStatus, { comment: 'Auto-assigned based on category' });
   }
@@ -280,12 +284,14 @@ export const updateStatus = asyncHandler(async (req, res) => {
   if (!allowed.includes(status)) throw new ApiError(400, `You cannot change a complaint from "${issue.status}" to "${status}"`);
   if (['Rejected', 'Reopened'].includes(status) && !comment.trim()) throw new ApiError(400, `A comment is required when marking a complaint as ${status}`);
 
+  if (status === 'Resolved' && cloudinaryEnabled() && !req.files?.length) throw new ApiError(400, 'Attach an "after" photo as proof of resolution');
   const images = await uploadFiles(req.files);
   const previousStatus = issue.status;
 
   issue.status = status;
   if (status === 'Resolved') issue.resolvedAt = new Date();
-  if (status === 'Reopened') issue.resolvedAt = null;
+  if (status === 'Resolved') issue.confirmedAt = null;
+  if (status === 'Reopened') Object.assign(issue, { resolvedAt: null, confirmedAt: null, rating: undefined, escalated: false, dueAt: dueDate(issue.category) });
   if (req.user.role === 'officer' && !issue.assignedOfficer) issue.assignedOfficer = req.user._id; // officer claims it
   await issue.save();
 
@@ -324,4 +330,38 @@ export const assignIssue = asyncHandler(async (req, res) => {
   const updated = await issue.populate(POPULATE);
   notifyStatusChange(updated, { status: 'Assigned', comment: comment.trim() }); // email the citizen
   res.json({ success: true, data: updated });
+});
+
+// GET /api/issues/nearby - open complaints of the same category within about 200 m
+export const getNearby = asyncHandler(async (req, res) => {
+  const { category } = req.query;
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!CATEGORIES.includes(category) || !Number.isFinite(lat) || !Number.isFinite(lng)) throw new ApiError(400, 'Category and location are required');
+  const near = (v) => ({ $gte: v - 0.002, $lte: v + 0.002 });
+  const data = await Issue.find({ category, status: { $in: OPEN }, latitude: near(lat), longitude: near(lng), reportedBy: { $ne: req.user._id } }).limit(5);
+  res.json({ success: true, data: data.map((i) => ({ _id: i._id, title: i.title, location: i.location, status: i.status, supporters: i.supporters.length, supported: i.supporters.some((s) => s.equals(req.user._id)) })) });
+});
+
+// POST /api/issues/:id/support
+export const supportIssue = asyncHandler(async (req, res) => {
+  const issue = await Issue.findOneAndUpdate({ _id: req.params.id, status: { $in: OPEN }, reportedBy: { $ne: req.user._id } }, { $addToSet: { supporters: req.user._id } }, { new: true });
+  if (!issue) throw new ApiError(400, 'This complaint cannot be supported');
+  res.json({ success: true, supporters: issue.supporters.length });
+});
+
+// PATCH /api/issues/:id/confirm - reporter accepts the fix and rates it
+export const confirmFix = asyncHandler(async (req, res) => {
+  const issue = await loadIssue(req.params.id, req.user);
+  const rating = Number(req.body.rating);
+  if (issue.status !== 'Resolved' || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new ApiError(400, 'Rate a resolved complaint from 1 to 5');
+  Object.assign(issue, { rating, confirmedAt: new Date() });
+  await issue.save();
+  res.json({ success: true });
+});
+
+// GET /api/issues/queue - open complaints ordered by priority score
+export const getQueue = asyncHandler(async (req, res) => {
+  const all = await Issue.find({ $and: [scopeFilter(req.user), { status: { $in: OPEN } }] });
+  res.json({ success: true, data: all.sort((a, b) => b.score - a.score).slice(0, 5) });
 });

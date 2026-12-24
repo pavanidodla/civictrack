@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { LocationPicker } from '../map/IssueMap.jsx';
+import { Nearby } from './Extras.jsx';
 import Icon from '../common/Icon.jsx';
 import { CATEGORIES, DEFAULT_CENTER } from '../../utils/constants.js';
 
@@ -200,6 +201,7 @@ export default function IssueForm({ onSubmit, submitting, serverErrors = {} }) {
         <LocationPicker value={coords} onChange={pick} height={340} />
         {coords && <p className="text-xs text-slate-500">Pinned at {coords.lat}, {coords.lng}</p>}
         {err('coords') && <p className="field-error">{err('coords')}</p>}
+        <Nearby category={form.category} coords={coords} />
         <button className="btn-primary mt-auto" disabled={submitting}>{submitting ? 'Submitting...' : 'Submit complaint'}</button>
       </div>
     </form>

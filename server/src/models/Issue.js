@@ -18,10 +18,22 @@ const issueSchema = new mongoose.Schema(
     reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     assignedDepartment: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', default: null },
     assignedOfficer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    resolvedAt: { type: Date, default: null }, // lets us compute real resolution time
+    resolvedAt: { type: Date, default: null },
+    supporters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    dueAt: { type: Date, default: null },
+    escalated: { type: Boolean, default: false },
+    confirmedAt: { type: Date, default: null },
+    rating: { type: Number, min: 1, max: 5 }, // lets us compute real resolution time
   },
-  { timestamps: true }
+  { timestamps: true, toJSON: { virtuals: true } }
 );
+
+// Higher score = handle first: severity + public support + age (+ overdue bonus)
+issueSchema.virtual('score').get(function () {
+  const severity = { Low: 10, Medium: 20, High: 35, Critical: 50 }[this.priority] || 0;
+  const days = this.createdAt ? Math.floor((Date.now() - this.createdAt) / 86400000) : 0;
+  return severity + (this.supporters?.length || 0) * 5 + days + (this.escalated ? 20 : 0);
+});
 
 issueSchema.index({ status: 1, category: 1 });
 issueSchema.index({ reportedBy: 1 });

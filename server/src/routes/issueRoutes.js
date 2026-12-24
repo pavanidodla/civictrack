@@ -13,6 +13,11 @@ router.get('/map', c.getMapIssues);
 router.get('/my-issues', authorize('citizen'), c.getMyIssues);
 router.get('/updates/recent', authorize('citizen'), c.getRecentUpdates);
 
+router.get('/nearby', authorize('citizen'), c.getNearby);
+router.get('/queue', authorize('officer', 'admin'), c.getQueue);
+router.post('/:id/support', authorize('citizen'), c.supportIssue);
+router.patch('/:id/confirm', authorize('citizen'), c.confirmFix);
+
 router.route('/').get(c.getIssues).post(authorize('citizen'), uploadSingle, c.createIssue);
 
 router.get('/:id/timeline', c.getTimeline);
