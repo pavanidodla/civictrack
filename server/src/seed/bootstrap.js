@@ -75,5 +75,4 @@ export default async function ensureDefaultAccounts() {
   console.log(`\nDatabase: ${mongoose.connection.name}`);
   console.log('Default accounts ready. Log in with the button that matches the role:');
   console.table(logins);
-  await mongoose.disconnect();
 }
