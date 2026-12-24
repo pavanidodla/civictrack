@@ -8,6 +8,7 @@ import Timeline from '../components/issues/Timeline.jsx';
 import StatusUpdateForm from '../components/issues/StatusUpdateForm.jsx';
 import AssignForm from '../components/issues/AssignForm.jsx';
 import { Feedback } from '../components/issues/Extras.jsx';
+import { LiveProgress } from '../components/issues/Live.jsx';
 import IssueMap from '../components/map/IssueMap.jsx';
 import { Loader, ErrorState } from '../components/common/States.jsx';
 import useFetch from '../hooks/useFetch.js';
@@ -82,6 +83,7 @@ export default function IssueDetail() {
         </div>
 
         <div className="space-y-6">
+          <LiveProgress id={id} role={user.role} onDone={refresh} />
           <Feedback issue={issue} isOwner={isOwner} onDone={refresh} />
           {canAssign && <AssignForm key={issue.updatedAt} issue={issue} onDone={refresh} />}
           <StatusUpdateForm key={issue.status} issue={issue} role={user.role} onDone={refresh} />
