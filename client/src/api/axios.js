@@ -1,6 +1,15 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api' });
+// VITE_API_URL is read when the app is BUILT, so set it on your host and then redeploy.
+// A trailing slash or a missing "/api" is corrected here. localhost is used only in development.
+const rawUrl = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '')).trim();
+const baseURL = rawUrl.replace(/\/+$/, '').replace(/\/api$/, '') + '/api';
+
+if (import.meta.env.PROD && !rawUrl) {
+  console.error('VITE_API_URL is not set. Add your backend URL on the frontend host and redeploy.');
+}
+
+const api = axios.create({ baseURL });
 
 // Attach the JWT to every request
 api.interceptors.request.use((config) => {
