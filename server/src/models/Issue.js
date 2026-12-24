@@ -19,6 +19,8 @@ const issueSchema = new mongoose.Schema(
     assignedDepartment: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', default: null },
     assignedOfficer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     resolvedAt: { type: Date, default: null },
+    votes: [{ _id: false, user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, fixed: Boolean }],
+    visit: { stage: String, at: Date },
     supporters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     dueAt: { type: Date, default: null },
     escalated: { type: Boolean, default: false },

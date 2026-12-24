@@ -290,7 +290,8 @@ export const updateStatus = asyncHandler(async (req, res) => {
 
   issue.status = status;
   if (status === 'Resolved') issue.resolvedAt = new Date();
-  if (status === 'Resolved') issue.confirmedAt = null;
+  if (status === 'Resolved') Object.assign(issue, { confirmedAt: null, votes: [] });
+  if (status === 'Reopened') issue.visit = undefined;
   if (status === 'Reopened') Object.assign(issue, { resolvedAt: null, confirmedAt: null, rating: undefined, escalated: false, dueAt: dueDate(issue.category) });
   if (req.user.role === 'officer' && !issue.assignedOfficer) issue.assignedOfficer = req.user._id; // officer claims it
   await issue.save();
